@@ -17,6 +17,7 @@ import {
   Loader,
   Tooltip,
   Container,
+  NumberInput, // Tambahkan NumberInput untuk tahun
 } from "@mantine/core"
 import { DateInput } from "@mantine/dates"
 import { IconEye, IconEdit, IconTrash, IconFilter, IconSettings, IconFileSpreadsheet } from "@tabler/icons-react"
@@ -31,13 +32,14 @@ export default function KaizenAdmin() {
   const navigate = useNavigate()
   const [filters, setFilters] = useState({
     status: "",
-    month: new Date(),
+    month: new Date(), // Tetap ada untuk filter bulanan di tabel
+    yearForExport: new Date().getFullYear(), // State baru untuk filter tahun ekspor
     implemented: undefined,
   })
 
   useEffect(() => {
     fetchSubmissions()
-  }, [filters])
+  }, [filters.status, filters.month, filters.implemented]) // fetchSubmissions tetap berdasarkan filter bulanan
 
   const fetchSubmissions = async () => {
     try {
@@ -49,7 +51,7 @@ export default function KaizenAdmin() {
       if (filters.status) params.status = filters.status
       if (filters.implemented !== undefined) params.implemented = filters.implemented
 
-      const response = await api.get("/submissions", { params })
+      const response = await api.get("/submissions", { params }) //
       setSubmissions(response.data)
     } catch (error) {
       notifications.show({
@@ -65,25 +67,33 @@ export default function KaizenAdmin() {
   const handleExportExcel = async () => {
     try {
       setExporting(true)
-      const month = filters.month.getMonth() + 1
-      const year = filters.month.getFullYear()
+      const yearToExport = filters.yearForExport // Gunakan tahun dari state baru
 
-      // Generate the URL with query parameters
+      if (!yearToExport) {
+        notifications.show({
+          title: "Warning",
+          message: "Please select a year for export",
+          color: "yellow",
+        })
+        setExporting(false)
+        return
+      }
+
       const queryParams = new URLSearchParams()
-      queryParams.append("month", month)
-      queryParams.append("year", year)
-      queryParams.append("status", "Pass OK") // Always export only Pass OK submissions
-      if (filters.implemented !== undefined) queryParams.append("implemented", filters.implemented)
+      queryParams.append("year", yearToExport)
+      queryParams.append("status", "Pass OK") // Tetap hanya ekspor Pass OK
+      if (filters.implemented !== undefined) queryParams.append("implemented", filters.implemented.toString())
+
 
       // Generate the export URL
-      const exportUrl = `${api.defaults.baseURL}/submissions/export/excel?${queryParams.toString()}`
+      const exportUrl = `${api.defaults.baseURL}/submissions/export/excel?${queryParams.toString()}` //
 
       // Open the URL in a new tab to trigger download
-      window.open(exportUrl, "_blank")
+      window.open(exportUrl, "_blank") //
 
       notifications.show({
         title: "Success",
-        message: "Excel report of Pass OK submissions is being generated",
+        message: `Excel report for ${yearToExport} (Pass OK submissions) is being generated`,
         color: "green",
       })
     } catch (error) {
@@ -98,9 +108,10 @@ export default function KaizenAdmin() {
   }
 
   const handleDelete = async (id) => {
+    // ... (fungsi handleDelete tetap sama)
     if (window.confirm("Are you sure you want to delete this submission?")) {
       try {
-        await api.delete(`/submissions/${id}`)
+        await api.delete(`/submissions/${id}`) //
         notifications.show({
           title: "Success",
           message: "Submission deleted successfully",
@@ -117,7 +128,9 @@ export default function KaizenAdmin() {
     }
   }
 
+
   const getStatusColor = (status) => {
+    // ... (fungsi getStatusColor tetap sama)
     switch (status) {
       case "Pending":
         return "yellow"
@@ -133,6 +146,7 @@ export default function KaizenAdmin() {
   }
 
   const formatDate = (dateString) => {
+    // ... (fungsi formatDate tetap sama)
     return new Date(dateString).toLocaleDateString("en-US", {
       year: "numeric",
       month: "short",
@@ -154,7 +168,7 @@ export default function KaizenAdmin() {
             loading={exporting}
             color="green"
           >
-            Export Excel
+            Export Yearly Report
           </Button>
         </Group>
 
@@ -166,16 +180,25 @@ export default function KaizenAdmin() {
 
           <Group grow>
             <DateInput
-              label="Month"
+              label="Month (for Table View)"
               placeholder="Select month"
               value={filters.month}
               onChange={(value) => setFilters({ ...filters, month: value || new Date() })}
-              valueFormat="MMMM YYYY"
+              valueFormat="MMMM YYYY" //
               clearable={false}
             />
 
+            <NumberInput // Input untuk memilih tahun ekspor
+              label="Year (for Export)"
+              placeholder="Enter year"
+              value={filters.yearForExport}
+              onChange={(value) => setFilters({ ...filters, yearForExport: value })}
+              min={2000} // Batas minimal tahun
+              max={new Date().getFullYear() + 5} // Batas maksimal tahun
+            />
+
             <Select
-              label="Status"
+              label="Status (for Table View)"
               placeholder="All statuses"
               clearable
               data={[
@@ -185,23 +208,30 @@ export default function KaizenAdmin() {
                 { value: "Failed", label: "Failed" },
               ]}
               value={filters.status}
-              onChange={(value) => setFilters({ ...filters, status: value })}
+              onChange={(value) => setFilters({ ...filters, status: value })} //
             />
 
             <Select
-              label="Implementation Status"
+              label="Implementation Status (Table & Export)"
               placeholder="All"
               clearable
               data={[
                 { value: "true", label: "Implemented" },
                 { value: "false", label: "Not Implemented" },
               ]}
-              value={filters.implemented}
-              onChange={(value) => setFilters({ ...filters, implemented: value })}
+              value={filters.implemented === undefined ? null : String(filters.implemented)} //
+              onChange={(value) => {
+                let implementedVal
+                if (value === "true") implementedVal = true
+                else if (value === "false") implementedVal = false
+                else implementedVal = undefined
+                setFilters({ ...filters, implemented: implementedVal })
+              }}
             />
           </Group>
         </Paper>
 
+        {/* Bagian Tabel dan Konten Lainnya (tetap sama) */}
         {loading ? (
           <Center style={{ height: "300px" }}>
             <Loader size="xl" />
@@ -211,9 +241,9 @@ export default function KaizenAdmin() {
             <Stack align="center">
               <IconSettings size={48} color="#868e96" />
               <Text size="xl" fw={500}>
-                No submissions found
+                No submissions found for selected month
               </Text>
-              <Text c="dimmed">Try changing your filters</Text>
+              <Text c="dimmed">Try changing your filters for table view</Text>
             </Stack>
           </Center>
         ) : (

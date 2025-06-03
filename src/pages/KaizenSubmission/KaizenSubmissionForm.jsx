@@ -79,6 +79,7 @@ export default function KaizenSubmissionForm() {
   })
 
   const [signatures, setSignatures] = useState({
+    proposers: null,
     spv_production: null,
     kb_production: null,
     asst_manager_production: null,
@@ -138,6 +139,7 @@ export default function KaizenSubmissionForm() {
 
       // Set signatures
       setSignatures({
+        proposers: submission.proposers_signature,
         spv_production: submission.spv_production_signature,
         kb_production: submission.kb_production_signature,
         asst_manager_production: submission.asst_manager_production_signature,
@@ -764,6 +766,9 @@ export default function KaizenSubmissionForm() {
               </Text>
 
               <SimpleGrid cols={isMobile ? 1 : 2} spacing="md">
+                {/* Proposer Production Signature */}
+                {renderSignatureCard("Proposer", "proposers")}
+
                 {/* SPV Production Signature */}
                 {renderSignatureCard("SPV Production", "spv_production")}
 

@@ -11,6 +11,7 @@ import {
   IconSearch,
   IconUserPlus,
   IconSettings,
+  IconTrophy, // Added this icon for rankings
 } from "@tabler/icons-react"
 import { Link, useLocation, Outlet } from "react-router-dom"
 import logo from "../assets/logo.png"
@@ -25,6 +26,8 @@ export default function AppLayout() {
   const navItems = [
     { to: "/kaizen/dashboard", label: "Dashboard", icon: IconChartBar },
     { to: "/kaizen/admin", label: "Admin Panel", icon: IconSettings },
+    { to: "/kaizen/rankingsweb", label: "Rankings", icon: IconTrophy },
+    { to: "/kaizen/master-data-web", label: "Pass Data", icon: IconSearch },  // Added this navigation item
   ]
 
   useEffect(() => {

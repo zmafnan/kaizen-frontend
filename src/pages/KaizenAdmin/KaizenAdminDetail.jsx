@@ -24,6 +24,7 @@ import {
   Grid,
   ActionIcon,
   Box,
+  Divider,
 } from "@mantine/core"
 import { DateInput } from "@mantine/dates"
 import {
@@ -39,6 +40,8 @@ import {
   IconTag,
   IconUsers,
   IconExternalLink,
+  IconAward,
+  IconDownload,
 } from "@tabler/icons-react"
 import { notifications } from "@mantine/notifications"
 import api from "../../services/api"
@@ -65,6 +68,10 @@ export default function KaizenAdminDetail() {
     rft_after: "",
     saving_cost: "",
     is_implemented: false,
+  })
+
+  const [pointData, setPointData] = useState({
+    point: 0,
   })
 
   useEffect(() => {
@@ -109,6 +116,11 @@ export default function KaizenAdminDetail() {
         rft_after: response.data.rft_after || "",
         saving_cost: response.data.saving_cost || "",
         is_implemented: response.data.is_implemented || false,
+      })
+
+      // Initialize point data from submission
+      setPointData({
+        point: response.data.point || 0,
       })
     } catch (error) {
       console.error("API Error:", error)
@@ -193,6 +205,53 @@ export default function KaizenAdminDetail() {
       setSaving(false)
     }
   }
+  const handleDownloadPdf = () => {
+    if (!submission || !id) {
+      notifications.show({
+        title: "Error",
+        message: "Submission data is not available.",
+        color: "red",
+      });
+      return;
+    }
+    const pdfUrl = `${api.defaults.baseURL}/erc-pdf/${id}`;
+    window.open(pdfUrl, "_blank");
+  };
+
+  const handlePointUpdate = async () => {
+    try {
+      setSaving(true)
+
+      // Prepare data for submission
+      const dataToSubmit = {
+        point: pointData.point,
+      }
+
+      await api.patch(`/submissions/${id}/point`, dataToSubmit, {
+        headers: {
+          "Content-Type": "application/json",
+        },
+      })
+
+      notifications.show({
+        title: "Success",
+        message: "Point updated successfully",
+        color: "green",
+      })
+
+      // Refresh submission data
+      fetchSubmission()
+    } catch (error) {
+      console.error("API Error:", error)
+      notifications.show({
+        title: "Error",
+        message: "Failed to update point",
+        color: "red",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -267,7 +326,7 @@ export default function KaizenAdminDetail() {
           <Stack spacing="md">
             <Group>
               <IconUser size={20} />
-              <Text fw={500}>Suggested By:</Text>
+              <Text fw={500}>PIC:</Text>
               <Text>{submission.pic_name}</Text>
             </Group>
 
@@ -308,6 +367,14 @@ export default function KaizenAdminDetail() {
               <Text fw={500}>Implementation Status:</Text>
               <Badge color={submission.is_implemented ? "green" : "yellow"}>
                 {submission.is_implemented ? "Implemented" : "Not Implemented"}
+              </Badge>
+            </Group>
+
+            <Group>
+              <IconAward size={20} />
+              <Text fw={500}>Point:</Text>
+              <Badge color="orange" size="lg">
+                {submission.point || 0}
               </Badge>
             </Group>
           </Stack>
@@ -437,6 +504,42 @@ export default function KaizenAdminDetail() {
               )}
             </Tabs.Panel>
           </Tabs>
+        </Paper>
+
+        {/* Point Management */}
+        <Paper p="md" withBorder radius="md" mb="xl" bg="orange.0">
+          <Title order={4} mb="xl">
+            <IconAward size={20} style={{ marginRight: 8 }} />
+            Point Management
+          </Title>
+
+          <Text mb="md">
+            Assign points to this Kaizen submission for ranking purposes. Each submission automatically receives 1 base
+            point.
+          </Text>
+
+          <NumberInput
+            label="Additional Points"
+            description="Enter the number of additional points to award for this Kaizen"
+            placeholder="Enter points"
+            value={pointData.point}
+            onChange={(value) => setPointData({ point: value })}
+            min={0}
+            max={100}
+          />
+
+          <Divider my="md" />
+
+          <Text size="sm" fw={500} mb="xs">
+            Total Points:{" "}
+            <Badge size="lg" color="orange">
+              {pointData.point || 0}
+            </Badge>
+          </Text>
+
+          <Button onClick={handlePointUpdate} loading={saving} color="orange" fullWidth mt="md">
+            Update Points
+          </Button>
         </Paper>
 
         {/* Impact Metrics Management */}
@@ -581,6 +684,15 @@ export default function KaizenAdminDetail() {
         <Group position="center" mt="xl">
           <Button variant="outline" leftSection={<IconArrowLeft size={16} />} onClick={() => navigate("/kaizen/admin")}>
             Back to Admin Panel
+          </Button>
+
+            <Button
+            color="teal" // Warna berbeda untuk download
+            leftSection={<IconDownload size={16} />}
+            onClick={handleDownloadPdf}
+            disabled={!submission || loading}
+          >
+            Download ERC PDF
           </Button>
 
           <Button
